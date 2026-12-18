@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ресторан «L’Absurde» — Бронирование столов</title>
+    <style>
+        body {
+            font-family: "Comic Sans MS", "Times New Roman", cursive;
+            background: repeating-linear-gradient(45deg, #f3e7d3, #f3e7d3 10px, #efe0c9 10px, #efe0c9 20px);
+            color: #4a3f35;
+            margin: 0;
+            padding: 20px;
+            user-select: none;
+        }
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+            background: #fffdf9;
+            border: 4px double #8b6f47;
+            padding: 25px;
+            box-shadow: 12px 12px 0px #c4b197;
+            position: relative;
+        }
+        h1 { text-align: center; font-size: 26px; letter-spacing: 3px; color: #6b4423; margin-bottom: 5px; }
+        .subtitle { text-align: center; font-style: italic; font-size: 13px; color: #9e8a78; margin-bottom: 25px; }
+        .step-box { border: 1px dashed #b59d7e; padding: 15px; margin-bottom: 20px; background: #faf6ee; }
+        .step-title { font-weight: bold; font-size: 16px; margin-bottom: 10px; color: #5c3a1e; }
+        .hint { font-size: 11px; color: #8c7b6b; margin-top: 5px; }
+        .error-msg { color: #b00020; font-size: 12px; font-weight: bold; margin-top: 6px; min-height: 16px; }
+        input[type="range"] { width: 100%; cursor: ew-resize; }
+        .date-display { font-family: monospace; font-size: 15px; background: #2b2623; color: #d4af37; padding: 8px; text-align: center; margin-top: 8px; }
+        .guest-controls { display: flex; align-items: center; gap: 15px; }
+        .btn-same { width: 45px; height: 35px; background: #d8c7b0; border: 2px solid #8b6f47; font-size: 18px; cursor: pointer; }
+        .phone-slots { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; }
+        .slot { display: flex; flex-direction: column; align-items: center; border: 1px solid #8b6f47; background: #fff; padding: 3px; width: 28px; }
+        .slot button { width: 100%; font-size: 10px; padding: 1px 0; cursor: pointer; background: #eee4d3; border: 1px solid #bba689; }
+        .slot span { font-family: monospace; font-size: 16px; font-weight: bold; padding: 3px 0; }
+        .actions { margin-top: 30px; display: flex; flex-direction: column; align-items: center; position: relative; min-height: 110px; }
+        .btn-cancel-huge { width: 100%; padding: 20px; font-size: 20px; font-weight: bold; background: #2e7d32; color: #ffffff; border: 3px solid #1b5e20; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .btn-submit-tiny { margin-top: 25px; font-size: 10px; color: #b8afa6; background: transparent; border: none; text-decoration: underline; cursor: pointer; position: relative; transition: transform 0.15s ease; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; z-index: 999; }
+        .modal-box { background: #fffdf9; border: 4px solid #6b4423; padding: 25px; max-width: 450px; width: 90%; text-align: center; }
+        .ticker-wrap { overflow: hidden; background: #2b2623; color: #ffd54f; padding: 8px; margin: 15px 0; font-family: monospace; font-size: 11px; white-space: nowrap; }
+        .ticker-text { display: inline-block; padding-left: 100%; animation: marquee 6s linear infinite; }
+        @keyframes marquee { 0% { transform: translate(0, 0); } 100% { transform: translate(-100%, 0); } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>РЕСТОРАН «L’ABSURDE»</h1>
+    <div class="subtitle">«Удобство убивает атмосферу. Докажите, что вы достойны нашего стола»</div>
+
+    <div class="step-box">
+        <div class="step-title">1. Выберите эпоху, дату и минуту визита</div>
+        <input type="range" id="dateSlider" min="0" max="2524608000" step="60" value="1767225600">
+        <div class="date-display" id="dateOutput">Загрузка хронологии...</div>
+        <div class="hint">Совет: используйте стрелки ← и → на клавиатуре для точной настройки минут. При отпускании мыши время слегка корректируется поваром.</div>
+        <div class="error-msg" id="dateError"></div>
+    </div>
+
+    <div class="step-box">
+        <div class="step-title">2. Количество персон за столом</div>
+        <div class="guest-controls">
+            <button type="button" class="btn-same" onclick="changeGuests(1)">–</button>
+            <span id="guestCount" style="font-size: 22px; font-weight: bold;">1</span>
+            <button type="button" class="btn-same" onclick="changeGuests(-1)">+</button>
+        </div>
+        <div class="hint">Внимание: кнопки инвертированы ради эстетического баланса. Компании от 5 человек расцениваются как митинг.</div>
+        <div class="error-msg" id="guestError"></div>
+    </div>
+    <div class="step-box">
+        <div class="step-title">3. Ваши реквизиты</div>
+        <label style="font-size: 13px;">Имя гостя (вводите степенно, не быстрее 1 буквы в 0.4 сек):</label><br>
+        <input type="text" id="guestName" placeholder="Вводите медленно..." style="width: 95%; padding: 6px; margin-top: 4px;">
+        <div class="error-msg" id="nameError"></div>
+        <label style="font-size: 13px; display: block; margin-top: 10px;">Контактный телефон (накрутите на барабанах):</label>
+        <div class="phone-slots" id="phoneSlots"></div>
+        <div class="error-msg" id="phoneError"></div>
+    </div>
+
+    <div class="step-box">
+        <div class="step-title">4. Финальное волеизъявление</div>
+        <label style="font-size: 12px; cursor: pointer;">
+            <input type="checkbox" id="agreeCheck" checked> Я НЕ согласен с тем, что мой столик будет подан вовремя (снимите галочку, чтобы согласиться с условиями ресторана)
+        </label>
+        <div class="error-msg" id="agreeError"></div>
+        <div class="actions">
+            <button type="button" class="btn-cancel-huge" onclick="resetAll()">ОТМЕНИТЬ ВСЁ И ОЧИСТИТЬ ФОРМУ</button>
+            <button type="button" class="btn-submit-tiny" id="submitBtn" onmouseover="dodgeButton()" onclick="submitBooking()">подтвердить бронь</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="successModal">
+    <div class="modal-box">
+        <h2 style="color: #6b4423; margin-top: 0;">Столик предварительно зарезервирован!</h2>
+        <p style="font-size: 13px;">Запомните детали вашей брони в бегущей строке ниже (через 8 секунд она исчезнет навсегда):</p>
+        <div class="ticker-wrap" id="tickerBox">
+            <div class="ticker-text" id="tickerContent"></div>
+        </div>
+        <p id="expiredText" style="display:none; color: #b00020; font-size: 12px; font-weight: bold;">Время просмотра истекло! Надеемся, вы успели записать код брони.</p>
+        <button type="button" onclick="closeModal()" style="padding: 8px 16px; cursor: pointer;">Закрыть окно</button>
+    </div>
+</div>
+
+<script>
+    const dateSlider = document.getElementById('dateSlider');
+    const dateOutput = document.getElementById('dateOutput');
+    const dateError = document.getElementById('dateError');
+
+    function updateDateDisplay() {
+        const ts = parseInt(dateSlider.value, 10) * 1000;
+        const d = new Date(ts);
+        dateOutput.textContent = d.toLocaleString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    dateSlider.addEventListener('change', () => {
+        const shift = (Math.random() > 0.5 ? 1 : -1) * 900;
+        dateSlider.value = parseInt(dateSlider.value, 10) + shift;
+        updateDateDisplay();
+        dateError.textContent = "Метрдотель слегка поправил ваше время для лучшей атмосферы.";
+    });
+    dateSlider.addEventListener('input', updateDateDisplay);
+    updateDateDisplay();
+
+    let guests = 1;
+    const guestCountEl = document.getElementById('guestCount');
+    const guestError = document.getElementById('guestError');
+
+    function changeGuests(delta) {
+        guests += delta;
+        guestError.textContent = "";
+        if (guests < 1) { guests = 1; guestError.textContent = "Пустой стол бронировать запрещено."; }
+        else if (guests > 4) { guests = 1; guestError.textContent = "Слишком шумная компания (>4)! Счётчик сброшен в воспитательных целях."; }
+        guestCountEl.textContent = guests;
+    }
+
+    const guestName = document.getElementById('guestName');
+    const nameError = document.getElementById('nameError');
+    let lastKeyTime = 0;
+
+    guestName.addEventListener('input', () => {
+        const now = Date.now();
+        if (lastKeyTime !== 0 && (now - lastKeyTime) < 350) {
+            guestName.value = "";
+            nameError.textContent = "Вы печатаете слишком суетливо! В элитном ресторане так не принято. Начните заново.";
+            lastKeyTime = 0;
+            return;
+        }
+        nameError.textContent = "";
+        lastKeyTime = now;
+    });
+
+    const phoneDigits = Array.from({ length: 11 }, (_, i) => (i === 0 ? 7 : (i === 1 ? 9 : 0)));
+    const phoneSlotsContainer = document.getElementById('phoneSlots');
+
+    function renderPhoneSlots() {
+        phoneSlotsContainer.innerHTML = '';
+        phoneDigits.forEach((digit, idx) => {
+            if (idx === 0) {
+                const plus = document.createElement('span');
+                plus.textContent = '+';
+                plus.style.fontWeight = 'bold';
+                phoneSlotsContainer.appendChild(plus);
+            }
+            const slot = document.createElement('div');
+            slot.className = 'slot';
+            const btnUp = document.createElement('button');
+            btnUp.type = 'button';
+            btnUp.textContent = '▲';
+            btnUp.onclick = () => { phoneDigits[idx] = (phoneDigits[idx] + 9) % 10; renderPhoneSlots(); };
+            const val = document.createElement('span');
+            val.textContent = digit;
+            const btnDown = document.createElement('button');
+            btnDown.type = 'button';
+            btnDown.textContent = '▼';
+            btnDown.onclick = () => { phoneDigits[idx] = (phoneDigits[idx] + 1) % 10; renderPhoneSlots(); };
+            slot.appendChild(btnUp);
+            slot.appendChild(val);
+            slot.appendChild(btnDown);
+            phoneSlotsContainer.appendChild(slot);
+            if (idx === 0 || idx === 3 || idx === 6 || idx === 8) {
+                const dash = document.createElement('span');
+                dash.textContent = '-';
+                phoneSlotsContainer.appendChild(dash);
+            }
+        });
+    }
+    renderPhoneSlots();
+
+    let dodged = false;
+    function dodgeButton() {
+        if (!dodged) {
+            document.getElementById('submitBtn').style.transform = 'translateX(140px)';
+            dodged = true;
+        }
+    }
+
+    function resetAll() {
+        if (confirm("Вы нажали на самую большую зелёную кнопку. Точно очистить все ваши страдания?")) { location.reload(); }
+    }
+
+    function submitBooking() {
+        const nameVal = guestName.value.trim();
+        const agreeChecked = document.getElementById('agreeCheck').checked;
+        const phoneStr = '+' + phoneDigits.join('');
+        document.getElementById('agreeError').textContent = "";
+        document.getElementById('phoneError').textContent = "";
+
+        if (nameVal.length < 2) { nameError.textContent = "Введите имя (минимум 2 буквы, не торопясь!)."; return; }
+        if (phoneStr === '+79000000000') { document.getElementById('phoneError').textContent = "Покрутите барабаны телефона, стандартный номер не принимается."; return; }
+        if (agreeChecked) { document.getElementById('agreeError').textContent = "Ошибка: вы не сняли галочку несогласия!"; return; }
+
+        const bookingCode = "ABS-" + Math.floor(1000 + Math.random() * 9000);
+        const info = "КОД БРОНИ: " + bookingCode + " | Гость: " + nameVal + " | Персон: " + guests + " | Дата: " + dateOutput.textContent + " | Тел: " + phoneStr;
+        document.getElementById('tickerContent').textContent = info;
+        document.getElementById('tickerBox').style.display = 'block';
+        document.getElementById('expiredText').style.display = 'none';
+        document.getElementById('successModal').style.display = 'flex';
+        setTimeout(() => {
+            document.getElementById('tickerBox').style.display = 'none';
+            document.getElementById('expiredText').style.display = 'block';
+        }, 8000);
+    }
+
+    function closeModal() { document.getElementById('successModal').style.display = 'none'; }
+</script>
+</body>
+</html>
